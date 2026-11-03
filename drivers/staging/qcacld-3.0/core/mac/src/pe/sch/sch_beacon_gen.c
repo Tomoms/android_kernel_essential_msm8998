@@ -39,6 +39,7 @@
 #include "wma_if.h"
 #include "cfg_api.h"
 #include "sch_api.h"
+#include "wlan_hdd_rsnxe_dbg.h"
 
 #include "parser_api.h"
 
@@ -530,6 +531,10 @@ sch_set_fixed_beacon_fields(tpAniSirGlobal mac_ctx, tpPESession session)
 	}
 
 	addnie_present = (session->addIeParams.probeRespBCNDataLen != 0);
+	rsnxe_dbg_log("SCHBCN_IN sess=%d offload=%d addnlen=%d",
+		      session->peSessionId,
+		      (int)mac_ctx->beacon_offload,
+		      (int)session->addIeParams.probeRespBCNDataLen);
 	if (addnie_present) {
 		addn_ielen = session->addIeParams.probeRespBCNDataLen;
 		addn_ie = qdf_mem_malloc(addn_ielen);
@@ -630,6 +635,12 @@ sch_set_fixed_beacon_fields(tpAniSirGlobal mac_ctx, tpPESession session)
 	pe_debug("Initialized beacon end, offset %d",
 		session->schBeaconOffsetEnd);
 	mac_ctx->sch.schObject.fBeaconChanged = 1;
+	rsnxe_dbg_log("SCHBCN_OUT sess=%d bcn_end=%d extra_off=%d extra_len=%d rsnxe_in_extra@%d",
+		      session->peSessionId,
+		      (int)session->schBeaconOffsetEnd,
+		      (int)extra_ie_offset, (int)extra_ie_len,
+		      rsnxe_dbg_find_ie(extra_ie, (int)extra_ie_len,
+					RSNXE_DBG_EID, NULL));
 	qdf_mem_free(bcn_1);
 	qdf_mem_free(bcn_2);
 	qdf_mem_free(wsc_prb_res);
@@ -998,6 +1009,8 @@ QDF_STATUS sch_process_pre_beacon_ind(tpAniSirGlobal pMac, tpSirMsgQ limMsg,
 	QDF_STATUS status = QDF_STATUS_E_FAILURE;
 
 	psessionEntry = pe_find_session_by_bssid(pMac, pMsg->bssId, &sessionId);
+	rsnxe_dbg_log("SWBA reason=%d sess_found=%d", (int)reason,
+		      psessionEntry ? 1 : 0);
 	if (!psessionEntry) {
 		pe_err("session lookup fails");
 		goto end;

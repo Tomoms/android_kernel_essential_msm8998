@@ -32,6 +32,7 @@
 #include "wni_api.h"
 #include "ani_global.h"
 #include "wmi_unified.h"
+#include "wlan_hdd_rsnxe_dbg.h"
 #include "wni_cfg.h"
 #include "cfg_api.h"
 
@@ -2373,10 +2374,16 @@ static QDF_STATUS wma_unified_bcn_tmpl_send(tp_wma_handle wma,
 		params.ecsa_count_offset =
 			bcn_info->ecsa_count_offset - bytes_to_strip;
 
+	rsnxe_dbg_log("BCNTMPL vdev=%d strip=%d tlen=%d rsnxe@%d",
+		      vdev_id, bytes_to_strip, (int)tmpl_len,
+		      rsnxe_dbg_find_ie(frm, (int)tmpl_len,
+					RSNXE_DBG_EID, NULL));
 	ret = wmi_unified_beacon_send_cmd(wma->wmi_handle,
 				 &params);
-	if (QDF_IS_STATUS_ERROR(ret))
+	if (QDF_IS_STATUS_ERROR(ret)) {
 		WMA_LOGE("%s: Failed to send bcn tmpl: %d", __func__, ret);
+		rsnxe_dbg_log("BCNTMPL_ERR vdev=%d ret=%d", vdev_id, (int)ret);
+	}
 
 	return ret;
 }
@@ -2492,6 +2499,7 @@ int wma_tbttoffset_update_event_handler(void *handle, uint8_t *event,
 	tbtt_offset_event = param_buf->fixed_param;
 	intf = wma->interfaces;
 	vdev_map = tbtt_offset_event->vdev_map;
+	rsnxe_dbg_log("TBTT_EV vdev_map=0x%x", vdev_map);
 	adjusted_tsf = param_buf->tbttoffset_list;
 	if (!adjusted_tsf) {
 		WMA_LOGE("%s: Invalid adjusted_tsf", __func__);
@@ -2587,6 +2595,13 @@ void wma_send_probe_rsp_tmpl(tp_wma_handle wma,
 	if (WMI_SERVICE_IS_ENABLED(wma->wmi_service_bitmap,
 				   WMI_SERVICE_BEACON_OFFLOAD)) {
 		WMA_LOGD("Beacon Offload Enabled Sending Unified command");
+		rsnxe_dbg_log("PRBTMPL vdev=%d tlen=%d rsnxe@%d",
+			      vdev_id,
+			      (int)probe_rsp_info->probeRespTemplateLen,
+			      rsnxe_dbg_find_ie(
+					probe_rsp_info->probeRespTemplate,
+					(int)probe_rsp_info->probeRespTemplateLen,
+					RSNXE_DBG_EID, NULL));
 		if (wmi_unified_probe_rsp_tmpl_send(wma, vdev_id,
 						    probe_rsp_info) < 0) {
 			WMA_LOGE(FL("wmi_unified_probe_rsp_tmpl_send Failed "));
@@ -2621,6 +2636,26 @@ void wma_send_beacon(tp_wma_handle wma, tpSendbeaconParams bcn_info)
 		WMA_LOGE("%s : failed to get vdev handle", __func__);
 		status = QDF_STATUS_E_INVAL;
 		goto send_rsp;
+	}
+	{
+		uint32_t bcn_len_dbg = *(uint32_t *)&bcn_info->beacon[0];
+		int rsnxe_off;
+
+		if (bcn_len_dbg > SIR_MAX_BEACON_SIZE)
+			bcn_len_dbg = bcn_info->beaconLength;
+		rsnxe_off = rsnxe_dbg_find_ie(bcn_info->beacon + 4,
+					      (int)bcn_len_dbg,
+					      RSNXE_DBG_EID, NULL);
+		rsnxe_dbg_log("WMASENDBCN vdev=%d reason=%d offload=%d cs=%d hsr=%d up=%d len=%d rsnxe@%d",
+			      vdev_id, (int)bcn_info->reason,
+			      WMI_SERVICE_IS_ENABLED(wma->wmi_service_bitmap,
+						     WMI_SERVICE_BEACON_OFFLOAD),
+			      wma->interfaces[vdev_id].is_channel_switch,
+			      qdf_atomic_read(&wma->interfaces[vdev_id].
+					      vdev_restart_params.
+					      hidden_ssid_restart_in_progress),
+			      wma->interfaces[vdev_id].vdev_up,
+			      (int)bcn_len_dbg, rsnxe_off);
 	}
 
 	if (WMI_SERVICE_IS_ENABLED(wma->wmi_service_bitmap,

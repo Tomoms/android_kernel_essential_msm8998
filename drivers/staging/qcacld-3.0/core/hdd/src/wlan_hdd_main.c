@@ -4500,7 +4500,7 @@ static void hdd_init_completion(hdd_adapter_t *adapter)
  * Return: the pointer of hdd adapter, otherwise NULL.
  */
 hdd_adapter_t *hdd_open_adapter(hdd_context_t *hdd_ctx, uint8_t session_type,
-				const char *iface_name, tSirMacAddr macAddr,
+				const char *iface_name, tSirMacAddr macAddr_in,
 				unsigned char name_assign_type,
 				bool rtnl_held)
 {
@@ -4508,8 +4508,17 @@ hdd_adapter_t *hdd_open_adapter(hdd_context_t *hdd_ctx, uint8_t session_type,
 	QDF_STATUS status = QDF_STATUS_E_FAILURE;
 	hdd_cfg80211_state_t *cfgState;
 	tSirMacAddr intf_pool_addr;
+	/*
+	 * The caller may pass a pointer into the interface address pool
+	 * (wlan_hdd_get_intf_addr). Copy to a private buffer so the STA-mode
+	 * locally-administered-bit reset below never corrupts the pool entry
+	 * itself; a mutated entry can never be matched again by
+	 * wlan_hdd_release_intf_addr() and its pool slot would leak forever.
+	 */
+	tSirMacAddr macAddr;
 
-	qdf_mem_copy(intf_pool_addr, macAddr, sizeof(tSirMacAddr));
+	qdf_mem_copy(intf_pool_addr, macAddr_in, sizeof(tSirMacAddr));
+	qdf_mem_copy(macAddr, macAddr_in, sizeof(tSirMacAddr));
 
 	if (hdd_ctx->current_intf_count >= hdd_ctx->max_intf_count) {
 		/*

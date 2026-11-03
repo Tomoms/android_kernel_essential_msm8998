@@ -69,6 +69,7 @@
 #include "wlan_hdd_tsf.h"
 #include "wlan_hdd_green_ap.h"
 #include "ol_rx_fwd.h"
+#include "wlan_hdd_rsnxe_dbg.h"
 
 #define    IS_UP(_dev) \
 	(((_dev)->flags & (IFF_RUNNING|IFF_UP)) == (IFF_RUNNING|IFF_UP))
@@ -7400,6 +7401,25 @@ int wlan_hdd_cfg80211_update_apies(hdd_adapter_t *adapter)
 
 	wlan_hdd_add_sap_obss_scan_ie(adapter, proberesp_ies,
 				     &proberesp_ies_len);
+
+       /*
+        * RSNXE (EID 244) for probe responses: hostapd builds RSNXE into the
+        * full-frame probe-resp template (NL80211_ATTR_PROBE_RESP), which
+        * this driver discards (alloc_new_beacon never reads
+        * beacon->probe_resp), and into the assoc-resp extras only, not into
+        * IE_PROBE_RESP. LIM regenerates probe responses from RSNXE-less
+        * tDot11f structs, so probes are answered without RSNXE while
+        * EAPOL-Key M3 carries it (sae_pwe=2) and the beacon tail advertises
+        * it (RSNXE allowlist fix). Strict clients that discover the BSS via
+        * active scan see probe resp != M3 and abort the join. Mirror the
+        * beacon fix: copy RSNXE from the stored beacon tail into the
+        * probe-resp addn-IE buffer, guarded against duplication.
+        */
+       if (rsnxe_dbg_find_ie(proberesp_ies, (int)proberesp_ies_len,
+                             WLAN_EID_RSNXE, NULL) < 0)
+               wlan_hdd_add_extra_ie(adapter, proberesp_ies,
+                                     &proberesp_ies_len,
+                                     WLAN_EID_RSNXE);
 
 	if (test_bit(SOFTAP_BSS_STARTED, &adapter->event_flags)) {
 		updateIE.ieBufferlength = proberesp_ies_len;

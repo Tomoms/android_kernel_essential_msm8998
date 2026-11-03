@@ -3054,13 +3054,19 @@ struct wireless_dev *__wlan_hdd_add_virtual_intf(struct wiphy *wiphy,
 	 * Once the support for session creation/deletion from
 	 * hdd_hostapd_open/hdd_host_stop is in place.
 	 * The support for starting adapter from here can be removed.
+	 *
+	 * Bug-D fix (2026-10-28): the eager hdd_start_adapter() here used
+	 * to create the firmware vdev at interface-create time, before
+	 * Android softap MAC randomization ran. __hdd_set_mac_address()
+	 * changes the MAC host-only (it never updates the FW vdev), so the
+	 * vdev kept its creation-time MAC while START_AP used the
+	 * randomized one; wma_add_bss_ap_mode()'s wma_find_vdev_by_addr()
+	 * lookup then failed and the first BSS start per boot never
+	 * beaconed. Defer vdev creation to __hdd_open() ->
+	 * hdd_start_adapter(), after the final MAC is in place.
 	 */
 	if (NL80211_IFTYPE_AP == type || (NL80211_IFTYPE_P2P_GO == type)) {
-		ret = hdd_start_adapter(pAdapter);
-		if (ret) {
-			hdd_err("Failed to start %s", name);
-			goto stop_modules;
-		}
+		/* vdev start deferred to __hdd_open(); see Bug-D fix above */
 	}
 
 	if (pHddCtx->rps)
@@ -3069,20 +3075,11 @@ struct wireless_dev *__wlan_hdd_add_virtual_intf(struct wiphy *wiphy,
 	EXIT();
 	return pAdapter->dev->ieee80211_ptr;
 
-stop_modules:
 	/*
-	 * Find if any iface is up. If there is not iface which is up
-	 * start the timer to close the modules
+	 * Bug-D fix: the stop_modules teardown was removed together with
+	 * the eager hdd_start_adapter() that was its only caller; failure
+	 * paths now go straight to close_adapter.
 	 */
-	if (hdd_check_for_opened_interfaces(pHddCtx)) {
-		hdd_debug("Closing all modules from the add_virt_iface");
-		qdf_sched_delayed_work(&pHddCtx->iface_idle_work,
-				       pHddCtx->config->iface_change_wait_time);
-		hdd_prevent_suspend_timeout(
-			pHddCtx->config->iface_change_wait_time,
-			WIFI_POWER_EVENT_WAKELOCK_IFACE_CHANGE_TIMER);
-	} else
-		hdd_debug("Other interfaces are still up dont close modules!");
 
 close_adapter:
 	hdd_close_adapter(pHddCtx, pAdapter, true);

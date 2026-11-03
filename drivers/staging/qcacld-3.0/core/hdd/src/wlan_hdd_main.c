@@ -4507,6 +4507,9 @@ hdd_adapter_t *hdd_open_adapter(hdd_context_t *hdd_ctx, uint8_t session_type,
 	hdd_adapter_t *adapter = NULL;
 	QDF_STATUS status = QDF_STATUS_E_FAILURE;
 	hdd_cfg80211_state_t *cfgState;
+	tSirMacAddr intf_pool_addr;
+
+	qdf_mem_copy(intf_pool_addr, macAddr, sizeof(tSirMacAddr));
 
 	if (hdd_ctx->current_intf_count >= hdd_ctx->max_intf_count) {
 		/*
@@ -4693,6 +4696,8 @@ hdd_adapter_t *hdd_open_adapter(hdd_context_t *hdd_ctx, uint8_t session_type,
 		return NULL;
 	}
 
+	qdf_mem_copy(adapter->intf_pool_addr.bytes, intf_pool_addr,
+		     QDF_MAC_ADDR_SIZE);
 	hdd_init_completion(adapter);
 	INIT_WORK(&adapter->scan_block_work, wlan_hdd_cfg80211_scan_block_cb);
 	qdf_list_create(&adapter->blocked_scan_request_q,
@@ -4743,7 +4748,7 @@ hdd_adapter_t *hdd_open_adapter(hdd_context_t *hdd_ctx, uint8_t session_type,
 	return adapter;
 
 err_free_netdev:
-	wlan_hdd_release_intf_addr(hdd_ctx, adapter->macAddressCurrent.bytes);
+	wlan_hdd_release_intf_addr(hdd_ctx, adapter->intf_pool_addr.bytes);
 	free_netdev(adapter->dev);
 
 	return NULL;
@@ -4817,7 +4822,7 @@ QDF_STATUS hdd_close_all_adapters(hdd_context_t *hdd_ctx, bool rtnl_held)
 		status = hdd_remove_front_adapter(hdd_ctx, &pHddAdapterNode);
 		if (pHddAdapterNode && QDF_STATUS_SUCCESS == status) {
 			wlan_hdd_release_intf_addr(hdd_ctx,
-			pHddAdapterNode->pAdapter->macAddressCurrent.bytes);
+			pHddAdapterNode->pAdapter->intf_pool_addr.bytes);
 			cds_clear_concurrency_mode(
 				pHddAdapterNode->pAdapter->device_mode);
 			hdd_cleanup_adapter(hdd_ctx, pHddAdapterNode->pAdapter,
@@ -9393,7 +9398,7 @@ void wlan_hdd_del_monitor(hdd_context_t *hdd_ctx,
 			  hdd_adapter_t *adapter, bool rtnl_held)
 {
 	wlan_hdd_release_intf_addr(hdd_ctx,
-				   adapter->macAddressCurrent.bytes);
+				   adapter->intf_pool_addr.bytes);
 	hdd_stop_adapter(hdd_ctx, adapter, true);
 	hdd_deinit_adapter(hdd_ctx, adapter, true);
 	hdd_close_adapter(hdd_ctx, adapter, true);
@@ -9469,7 +9474,7 @@ wlan_hdd_add_monitor_check(hdd_context_t *hdd_ctx, hdd_adapter_t **adapter,
 		if (adapter) {
 			wlan_hdd_release_intf_addr(
 					hdd_ctx,
-					adapter->macAddressCurrent.bytes);
+					adapter->intf_pool_addr.bytes);
 			hdd_stop_adapter(hdd_ctx, adapter, true);
 			hdd_close_adapter(hdd_ctx, adapter, rtnl_held);
 		}

@@ -3016,14 +3016,22 @@ struct wireless_dev *__wlan_hdd_add_virtual_intf(struct wiphy *wiphy,
 					    name_assign_type,
 					    true);
 	} else {
+		uint8_t *intf_addr;
+
+		intf_addr = wlan_hdd_get_intf_addr(pHddCtx, session_type);
 		pAdapter = hdd_open_adapter(pHddCtx,
 					    session_type,
 					    name,
-					    wlan_hdd_get_intf_addr(
-								pHddCtx,
-								session_type),
+					    intf_addr,
 					    name_assign_type,
 					    true);
+		if (NULL == pAdapter) {
+			hdd_err("hdd_open_adapter failed");
+			if (intf_addr)
+				wlan_hdd_release_intf_addr(pHddCtx,
+							   intf_addr);
+			return ERR_PTR(-ENOSPC);
+		}
 	}
 
 	if (NULL == pAdapter) {
@@ -3201,7 +3209,7 @@ int __wlan_hdd_del_virtual_intf(struct wiphy *wiphy, struct wireless_dev *wdev)
 		hdd_reset_mon_mode_cb();
 	} else {
 		wlan_hdd_release_intf_addr(pHddCtx,
-					 pVirtAdapter->macAddressCurrent.bytes);
+					 pVirtAdapter->intf_pool_addr.bytes);
 		hdd_stop_adapter(pHddCtx, pVirtAdapter, true);
 		hdd_close_adapter(pHddCtx, pVirtAdapter, true);
 	}

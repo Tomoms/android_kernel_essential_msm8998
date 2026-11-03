@@ -1056,7 +1056,7 @@ static void __wlan_hdd_sap_pre_cac_failure(void *data)
 	}
 
 	wlan_hdd_release_intf_addr(hdd_ctx,
-				   adapter->macAddressCurrent.bytes);
+				   adapter->intf_pool_addr.bytes);
 	hdd_stop_adapter(hdd_ctx, adapter, true);
 	hdd_close_adapter(hdd_ctx, adapter, false);
 }
@@ -1107,7 +1107,7 @@ static void wlan_hdd_sap_pre_cac_success(void *data)
 
 	cds_ssr_protect(__func__);
 	wlan_hdd_release_intf_addr(hdd_ctx,
-				   pHostapdAdapter->macAddressCurrent.bytes);
+				   pHostapdAdapter->intf_pool_addr.bytes);
 	hdd_stop_adapter(hdd_ctx, pHostapdAdapter, true);
 	hdd_close_adapter(hdd_ctx, pHostapdAdapter, false);
 	cds_ssr_unprotect(__func__);

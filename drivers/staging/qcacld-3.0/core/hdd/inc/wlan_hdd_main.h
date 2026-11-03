@@ -1437,6 +1437,10 @@ struct hdd_adapter_s {
 
 	/** Current MAC Address for the adapter  */
 	struct qdf_mac_addr macAddressCurrent;
+	/** MAC assigned from the intf-addr pool at creation. macAddressCurrent
+	 * may be overwritten later by userspace (MAC randomization); the pool
+	 * slot must be released with THIS address, not macAddressCurrent. */
+	struct qdf_mac_addr intf_pool_addr;
 
 	/**Event Flags*/
 	unsigned long event_flags;
